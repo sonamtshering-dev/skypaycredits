@@ -455,7 +455,7 @@ exports.forgotPassword = async (req, res) => {
     if (!email) return res.status(400).json({ message: 'Email required' })
 
     const user = await User.findOne({ email, isEmailVerified: true })
-    if (!user) return res.json({ message: 'If that email exists, a reset code has been sent.' })
+    if (!user || user.status === 'banned') return res.json({ message: 'If that email exists, a reset code has been sent.' })
 
     await OTP.deleteMany({ email, purpose: 'reset' })
     const otp = generateOTP()
@@ -501,6 +501,7 @@ exports.resetPassword = async (req, res) => {
 
     const user = await User.findOne({ email })
     if (!user) return res.status(404).json({ message: 'User not found' })
+    if (user.status === 'banned') return res.status(403).json({ message: 'Account has been banned' })
 
     user.password     = password
     user.tokenVersion = (user.tokenVersion || 0) + 1
