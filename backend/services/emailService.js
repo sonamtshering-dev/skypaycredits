@@ -243,4 +243,31 @@ async function sendOrderConfirmationEmail(email, order, siteName = 'Nitrogen Sto
   })
 }
 
-module.exports = { generateOTP, sendOTPEmail, sendPasswordResetEmail, sendOrderConfirmationEmail }
+async function sendAdminLoginAlert(email, siteName = 'Nitrogen Store', logoUrl = '', ip = '', time = '') {
+  const body = `
+    <h2 style="margin:0 0 8px;font-size:20px;font-weight:800;color:#1a1a2e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
+      New admin login detected
+    </h2>
+    <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
+      Your <strong>${siteName}</strong> admin account just logged in. If this was you, no action is needed.
+      If you did not log in, your account may be compromised — change your password immediately and contact support.
+    </p>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:14px 16px;margin-bottom:20px;">
+      <tr><td style="font-size:13px;color:#92400e;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;line-height:1.8;">
+        <strong>Time:</strong> ${time}<br/>
+        <strong>IP address:</strong> ${ip || 'unknown'}
+      </td></tr>
+    </table>
+    <p style="margin:0;font-size:13px;color:#6b7280;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
+      If this wasn't you, change your password and email password immediately, then contact the site owner.
+    </p>
+  `
+  await transporter.sendMail({
+    from:    `"${siteName} Security" <${process.env.EMAIL_USER}>`,
+    to:      email,
+    subject: `⚠️ New admin login — ${siteName}`,
+    html:    emailOuter(siteName, logoUrl, body, `Security alert from <strong>${siteName}</strong>`),
+  })
+}
+
+module.exports = { generateOTP, sendOTPEmail, sendPasswordResetEmail, sendOrderConfirmationEmail, sendAdminLoginAlert }

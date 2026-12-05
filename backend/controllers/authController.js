@@ -5,7 +5,7 @@ const jwt   = require("jsonwebtoken")
 const User     = require("../models/User")
 const OTP      = require("../models/OTP")
 const Settings = require("../models/Settings")
-const { generateOTP, sendOTPEmail, sendPasswordResetEmail } = require("../services/emailService")
+const { generateOTP, sendOTPEmail, sendPasswordResetEmail, sendAdminLoginAlert } = require("../services/emailService")
 const { sendSMSOTP, maskPhone } = require("../services/smsService")
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -366,6 +366,13 @@ exports.verifyAdminOTP = async (req, res) => {
     const token = makeToken(user._id, user.tokenVersion || 0)
     res.cookie('token', token, { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge: 7*24*60*60*1000 })
     res.json({ token, user: { _id: user._id, name: user.name, email: user.email, role: user.role, avatar: user.avatar } })
+
+    // Fire-and-forget login alert so the admin knows if someone else used their account
+    Settings.findOne().then(settings => {
+      const time = new Date().toUTCString()
+      sendAdminLoginAlert(email, settings?.siteName || 'Nitrogen Store', logoUrl(settings), req.ip, time)
+        .catch(e => console.error('[EMAIL] Admin login alert failed:', e.message))
+    }).catch(() => {})
   } catch (err) {
     res.status(500).json({ message: isProd ? 'Verification failed' : err.message })
   }
