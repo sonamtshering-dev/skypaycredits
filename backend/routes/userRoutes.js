@@ -50,6 +50,8 @@ router.put("/me", protect, async (req, res) => {
   }
 })
 
+const OWNER_EMAIL = process.env.OWNER_EMAIL || 'sonamtsheringsh@gmail.com'
+
 // PUT /api/users/:id — admin: update role / status
 router.put("/:id", protect, adminOnly, validateObjectId, async (req, res) => {
   try {
@@ -66,7 +68,22 @@ router.put("/:id", protect, adminOnly, validateObjectId, async (req, res) => {
     if (!Object.keys(update).length)
       return res.status(400).json({ message: "No valid fields to update" })
 
-    const user = await User.findByIdAndUpdate(req.params.id, update, { new: true }).select("-password")
+    // Owner-only: only the site owner can touch admin accounts or promote to admin
+    if (update.role === 'admin') {
+      if (req.user.email !== OWNER_EMAIL)
+        return res.status(403).json({ message: "Only the site owner can grant admin access" })
+    } else {
+      const targetUser = await User.findById(req.params.id).select('role').lean()
+      if (!targetUser) return res.status(404).json({ message: "User not found" })
+      if (targetUser.role === 'admin' && req.user.email !== OWNER_EMAIL)
+        return res.status(403).json({ message: "Only the site owner can modify admin accounts" })
+    }
+
+    // Banning a user must invalidate all their active JWT sessions
+    const dbUpdate = { $set: update }
+    if (update.status === 'banned') dbUpdate.$inc = { tokenVersion: 1 }
+
+    const user = await User.findByIdAndUpdate(req.params.id, dbUpdate, { new: true }).select("-password")
     if (!user) return res.status(404).json({ message: "User not found" })
     securityLog.adminAction(req.user._id, `update_user:${JSON.stringify(update)}`, req.params.id)
     res.json(user)
